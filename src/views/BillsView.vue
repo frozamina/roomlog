@@ -1,7 +1,8 @@
 <script setup>
 import { computed, inject, onUnmounted, reactive, ref, watch } from 'vue'
 import Icon from '../components/Icon.vue'
-import { db, billTotal, monthlyAvg, perSqm, money, monthLabel, thisMonth, isLiving, uid, usageOf } from '../store'
+import { db, billTotal, monthlyAvg, perSqm, money, isLiving, uid, usageOf,
+         periodOf, periodLabel, periodShort, currentPeriodMonth, isCycled } from '../store'
 import { registerOverlay } from '../overlay'
 
 const toast = inject('toast')
@@ -25,11 +26,11 @@ const propId = ref(db.properties.find(isLiving)?.id || db.properties[0]?.id)
 const prop = computed(() => db.properties.find(p => p.id === propId.value) || db.properties[0])
 
 const bills = computed(() => [...(prop.value?.bills || [])].sort((a, b) => a.month.localeCompare(b.month)))
-const month = ref(bills.value.length ? bills.value[bills.value.length - 1].month : thisMonth())
+const month = ref(bills.value.length ? bills.value[bills.value.length - 1].month : currentPeriodMonth(prop.value))
 
 watch(prop, () => {
   const b = [...(prop.value?.bills || [])].sort((a, x) => a.month.localeCompare(x.month))
-  month.value = b.length ? b[b.length - 1].month : thisMonth()
+  month.value = b.length ? b[b.length - 1].month : currentPeriodMonth(prop.value)
 })
 
 const current = computed(() => bills.value.find(b => b.month === month.value))
@@ -44,11 +45,11 @@ const delta = computed(() => {
   if (!prevTotal.value) return null
   return ((total.value - prevTotal.value) / prevTotal.value) * 100
 })
-const daysInMonth = computed(() => {
-  const [y, m] = month.value.split('-').map(Number)
-  return new Date(y, m, 0).getDate()
+// 日均按真实周期天数算：计费周期可能是 30 天也可能是 28 天，自然月 28–31 天
+const perDay = computed(() => {
+  const per = periodOf(prop.value, month.value)
+  return total.value ? total.value / (per?.days || 30) : 0
 })
-const perDay = computed(() => total.value ? total.value / daysInMonth.value : 0)
 const avg = computed(() => monthlyAvg(prop.value || {}))
 const sqm = computed(() => perSqm(prop.value || {}))
 
@@ -91,8 +92,16 @@ const utilRatio = computed(() => {
 
 function shiftMonth(dir) {
   const [y, m] = month.value.split('-').map(Number)
-  const d = new Date(y, m - 1 + dir, 1)
-  month.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  let n = 1
+  let d = new Date(y, m - 1 + dir, 1)
+  let cand = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  // 月末收口会跳过一个月（1.31–2.28 之后从 3 月起），翻到没有账期的月份就再走一步
+  if (isCycled(prop.value) && !periodOf(prop.value, cand)) {
+    n = 2
+    d = new Date(y, m - 1 + 2 * dir, 1)
+    cand = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  }
+  month.value = cand
 }
 
 /* ---------- 记一笔 ---------- */
@@ -220,7 +229,7 @@ function deleteBill() {
 
     <div class="monthbar">
       <button class="mbtn" @click="shiftMonth(-1)"><Icon name="back" :size="13" :sw="2.2" /></button>
-      <b class="num">{{ monthLabel(month) }}</b>
+      <b class="num">{{ periodLabel(prop, month) }}</b>
       <button class="mbtn" @click="shiftMonth(1)"><Icon name="chevron" :size="13" :sw="2.2" /></button>
       <div class="spacer"></div>
       <button class="addbtn" @click="openSheet">
@@ -230,13 +239,13 @@ function deleteBill() {
 
     <template v-if="current">
       <div class="total">
-        <div class="lbl">本月总支出</div>
+        <div class="lbl">{{ isCycled(prop) ? '本期总支出' : '本月总支出' }}</div>
         <div class="amt"><i>¥</i><b class="num">{{ money(total) }}</b></div>
         <div class="delta">
           <span class="tag-n num" v-if="delta !== null" :class="{ up: delta > 0 }">
             {{ delta > 0 ? '↑' : '↓' }} {{ Math.abs(delta).toFixed(1) }}%
           </span>
-          <span v-if="delta !== null">较上月</span>
+          <span v-if="delta !== null">{{ isCycled(prop) ? '较上期' : '较上月' }}</span>
           <span class="sub num">日均 ¥{{ perDay.toFixed(0) }} · 每㎡ ¥{{ sqm.toFixed(0) }}</span>
         </div>
       </div>
@@ -273,7 +282,7 @@ function deleteBill() {
           <div class="chart">
             <div class="c" v-for="t in trend" :key="t.month" :class="{ on: t.month === month }">
               <i :style="{ height: t.h + 'px' }"></i>
-              <span class="num">{{ Number(t.month.slice(5)) }}月</span>
+              <span class="num">{{ periodShort(prop, t.month) }}</span>
             </div>
           </div>
         </div>
@@ -290,7 +299,7 @@ function deleteBill() {
 
     <div class="empty" v-else>
       <div class="ico"><Icon name="receipt" :size="28" /></div>
-      <h4>{{ monthLabel(month) }}还没有记录</h4>
+      <h4>{{ periodLabel(prop, month) }}还没有记录</h4>
       <p>录 4 个数字，30 秒。之后就能看到真实的居住成本。</p>
       <button class="btn btn-primary" style="margin-top:22px;width:auto;padding:0 28px" @click="openSheet">记一笔</button>
     </div>
@@ -324,12 +333,14 @@ function deleteBill() {
       <Transition name="fade">
         <div v-if="sheetOpen" class="sheet">
           <div class="sheet-grip"></div>
-          <h3 class="sheet-t">{{ monthLabel(month) }} · 记一笔</h3>
+          <h3 class="sheet-t">{{ periodLabel(prop, month) }} · 记一笔</h3>
           <p class="sheet-hint">水电填了单价之后，用量和金额只要填一个，另一个自动算出来。</p>
 
-          <div class="frow">
-            <label>房租</label>
-            <input v-model.number="form.rent" type="number" inputmode="numeric" placeholder="1800" class="fin num" />
+          <!-- 房租单独一组：之前是 label 挤在左边、输入框拉满整行，
+               30px 高 × 300px 宽像一条细长的横杠 -->
+          <div class="group">
+            <div class="gh"><b style="background:#8F4A30"></b>房租</div>
+            <input v-model="form.rent" type="text" inputmode="numeric" placeholder="1800" class="fin num" />
           </div>
 
           <div class="group">
@@ -373,13 +384,13 @@ function deleteBill() {
             <div class="group">
               <div class="gh"><b style="background:#BC4630"></b>管理费</div>
               <div class="g2inner">
-                <div><input v-model.number="form.manageFee" type="number" inputmode="numeric" class="fin num" placeholder="0" /></div>
+                <div><label>金额（元）</label><input v-model.number="form.manageFee" type="number" inputmode="numeric" class="fin num" placeholder="0" /></div>
               </div>
             </div>
             <div class="group">
               <div class="gh"><b style="background:#C4BBA6"></b>车位</div>
               <div class="g2inner">
-                <div><input v-model.number="form.parking" type="number" inputmode="numeric" class="fin num" placeholder="0" /></div>
+                <div><label>金额（元）</label><input v-model.number="form.parking" type="number" inputmode="numeric" class="fin num" placeholder="0" /></div>
               </div>
             </div>
           </div>
@@ -471,9 +482,8 @@ function deleteBill() {
 .pn{font-size:14px;font-weight:600}
 .ps{font-size:10.5px;color:var(--ink-3);margin-top:2px}
 
-.frow{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line)}
-.frow label{font-size:12px;color:var(--ink-2)}
-.fin{width:100%;height:30px;font-size:15px;font-weight:500;background:var(--sand);border-radius:8px;padding:0 9px;text-align:right}
+/* 输入值居中（用户偏好）；高度 30→40、字号 15→17，房租那种大数字不再挤在细长条里 */
+.fin{width:100%;height:40px;font-size:17px;font-weight:500;background:var(--sand);border-radius:9px;padding:0 10px;text-align:center}
 .fin:focus{background:var(--pine-soft);box-shadow:inset 0 0 0 1.5px var(--pine)}
 .fin::placeholder{color:var(--ink-3);font-weight:400}
 .group{padding:11px 0;border-bottom:1px solid var(--line)}

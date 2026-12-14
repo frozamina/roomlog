@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ 专用启动主题。
+     旧主题把整张全屏启动图挂在 android:background 上，Android 12 起系统强制
+     SplashScreen API，全屏图不再按原样铺满，窗格会被压扁成一条 + 中间又挤一张，
+     看上去就像画面被「折叠」。这里按新规范重做：纸色纯背景 + 居中窗格图标。
+     Android 11 及以下没有这个目录，继续用 values/ 里的全屏启动图。 -->
+<resources>
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:windowSplashScreenBackground">#FBF9F3</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+    </style>
+</resources>

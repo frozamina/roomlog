@@ -65,6 +65,7 @@ export const FIELD_GROUPS = [
       { key: 'utilityType', label: '水电性质', type: 'select', options: ['民用', '商用', '二房东加价'], hint: '直接影响单价，商电常是民电的 2 倍' },
       { key: 'elecPrice',   label: '电费单价', type: 'number', unit: '元/度', half: true, ph: '0.65' },
       { key: 'waterPrice',  label: '水费单价', type: 'number', unit: '元/吨', half: true, ph: '3.7' },
+      { key: 'cycleAnchorDay', label: '计费周期起点', type: 'number', unit: '每月几号', half: true, ph: '10', hint: '房东按起租日抄表就填起租日的「日」（10 号起租填 10），账单按本月 10 号到下月 9 号算一期；留空按自然月记账' },
       { key: 'deposit',     label: '押付方式', type: 'select', options: ['押一付一', '押一付三', '押二付一', '押一付六'] },
       { key: 'agencyFee',   label: '中介费',   type: 'number', unit: '元', half: true, ph: '900' },
       { key: 'propertyFee', label: '物业费',   type: 'number', unit: '元/月', half: true, ph: '120' },
@@ -107,6 +108,98 @@ export const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
 export function monthLabel(m) {
   const [y, mm] = m.split('-')
   return `${y} 年 ${Number(mm)} 月`
+}
+
+/* ================= 计费周期 =================
+   房源在「费用规则」里填了计费周期起点（每月几号）后，账单按计费周期算：
+   10 号起租 → 一期 = 本月 10 号到下月 9 号。账单的 month 键 = 周期起点所在月。
+   留空则照旧按自然月。
+   锚定日 29/30/31 的收口规则（用户已确认）：下月没有这一天时，本期覆盖到
+   下月最后一天（含），之后锚点稳定在每月 1 号——1.31 起租 → 1.31–2.28 →
+   3.1–3.31 → 4.1–4.30。 */
+
+const pad2 = (n) => String(n).padStart(2, '0')
+const daysInMonthOf = (y, m) => new Date(y, m, 0).getDate()
+const ymd = (dt) => `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`
+
+/** 房源是否按起租日计费（每月 X 号为周期起点） */
+export const isCycled = (p) => {
+  const d = Number(p?.facts?.cycleAnchorDay)
+  return d >= 1 && d <= 31
+}
+
+/** 从起租日起逐期推演计费周期。每期 { month(起点所在月), start, end, days }，闭区间 */
+function* iterPeriods(p) {
+  const [sy, sm, sd] = p.startDate.split('-').map(Number)
+  let cy = sy, cm = sm, cd = sd
+  for (let g = 0; g < 1500; g++) {
+    const s = new Date(cy, cm - 1, cd)
+    const dimNext = daysInMonthOf(cy, cm + 1)
+    let e, nm, nd
+    if (cd > dimNext) {
+      // 下月没有这个日子（如 1.31 的 2 月）：本期到下月末（含），之后锚点变 1 号
+      e = new Date(cy, cm + 1, 0)
+      nm = cm + 2; nd = 1
+    } else {
+      e = new Date(cy, cm, cd)
+      e.setDate(e.getDate() - 1)
+      nm = cm + 1; nd = cd
+    }
+    yield {
+      month: `${cy}-${pad2(cm)}`,
+      start: ymd(s), end: ymd(e),
+      days: Math.round((e - s) / 86400000) + 1
+    }
+    cy = cy + Math.floor((nm - 1) / 12)
+    cm = ((nm - 1) % 12) + 1
+    cd = nd
+  }
+}
+
+/** 某账单月份对应的计费周期。该月没有独立账期（被上一期月末收口覆盖）返回 null；
+    早于起租月的历史账单按自然月处理，避免旧记录的标签口径突变 */
+export function periodOf(p, month) {
+  if (!month) return null
+  const days = daysInMonthOf(Number(month.slice(0, 4)), Number(month.slice(5, 7)))
+  const natural = { start: `${month}-01`, end: `${month}-${pad2(days)}`, days, natural: true }
+  if (!isCycled(p) || !p?.startDate) return natural
+  const first = `${p.startDate.slice(0, 4)}-${p.startDate.slice(5, 7)}`
+  if (month < first) return natural
+  for (const per of iterPeriods(p)) {
+    if (per.month === month) return per
+    if (per.month > month) return null
+  }
+  return null
+}
+
+/** 今天落在哪个周期：返回该周期起点所在月（YYYY-MM），与账单 month 键同构 */
+export function currentPeriodMonth(p) {
+  if (!p?.startDate) return thisMonth()
+  const now = ymd(new Date())
+  for (const per of iterPeriods(p)) {
+    if (now >= per.start && now <= per.end) return per.month
+    if (per.start > now) break
+  }
+  return thisMonth()
+}
+
+/** 周期显示标签：自然月 →「2026 年 11 月」；计费周期 →「2026.10.10 – 11.09」 */
+export function periodLabel(p, month) {
+  const per = periodOf(p, month)
+  if (!per || per.natural) return monthLabel(month)
+  const [sy, sm, sd] = per.start.split('-')
+  const [ey, em, ed] = per.end.split('-')
+  const s = `${sy}.${Number(sm)}.${Number(sd)}`
+  const e = ey === sy ? `${Number(em)}.${Number(ed)}` : `${ey}.${Number(em)}.${Number(ed)}`
+  return `${s} – ${e}`
+}
+
+/** 周期短标签（图表 / 列表小框用）：自然月 →「11月」；计费周期 →「10.10」 */
+export function periodShort(p, month) {
+  const per = periodOf(p, month)
+  if (!per || per.natural) return `${Number(month.slice(5))}月`
+  const [, m, d] = per.start.split('-').map(Number)
+  return `${m}.${d}`
 }
 export function monthsBetween(start, end) {
   if (!start) return 1

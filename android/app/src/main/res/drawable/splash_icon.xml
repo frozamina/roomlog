@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动图标：窗格（外框 + 中梃 + 上横棂），与开屏插画同款比例（横棂在 44% 高度处）。
+     Android 12+ 的系统启动画面只给一个居中图标位，全屏图会被系统拉成两截，
+     所以图标按安全区（中心 66/108）设计，四周留白，交给纸色背景衬托。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M31,23 L77,23 L77,85 L31,85 Z"
+        android:strokeColor="#8F4A30"
+        android:strokeWidth="4.5"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M54,23 L54,85"
+        android:strokeColor="#8F4A30"
+        android:strokeWidth="2.6"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M31,50 L77,50"
+        android:strokeColor="#8F4A30"
+        android:strokeWidth="2.6"
+        android:fillColor="#00000000" />
+</vector>

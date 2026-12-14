@@ -2,7 +2,7 @@
 import { computed, onMounted } from 'vue'
 import Icon from '../components/Icon.vue'
 import { go } from '../router'
-import { db, sortedProperties, isLiving, livability, monthlyAvg, perSqm, monthLabel, monthsBetween, money, totalSpent, totalMonths, thisMonth, billTotal } from '../store'
+import { db, sortedProperties, isLiving, livability, monthlyAvg, perSqm, monthsBetween, money, totalSpent, totalMonths, billTotal, periodLabel, currentPeriodMonth } from '../store'
 import { ensure, thumbOf } from '../photos'
 
 const list = computed(() => sortedProperties())
@@ -64,7 +64,8 @@ const recentAvg = computed(() => {
 const pendingBill = computed(() => {
   const p = living.value
   if (!p) return false
-  return !(p.bills || []).some(b => b.month === thisMonth())
+  // 计费周期房源的「本期」不一定是自然月，按房源自己的周期锚点算
+  return !(p.bills || []).some(b => b.month === currentPeriodMonth(p))
 })
 
 const idx = (p) => { const v = livability(p); return v || '—' }
@@ -122,7 +123,7 @@ const period = (p) => {
 
       <div class="notice" v-if="pendingBill" @click="go('bills')">
         <span class="dot"></span>
-        <p>{{ monthLabel(thisMonth()) }}的账单还没记</p>
+        <p>{{ periodLabel(living, currentPeriodMonth(living)) }}的账单还没记</p>
         <span>去记 ›</span>
       </div>
 
