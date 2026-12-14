@@ -147,11 +147,10 @@ function hint(kind) {
   if (!f) return ''
   const price = toNum(f.price)
   if (!(price > 0)) return ''
-  const unit = kind === 'water' ? '吨' : '度'
   const usage = r1(toNum(f.usage))
   const amount = toNum(f.amount)
-  if (derived[kind] === 'usage' && usage > 0) return `¥${money(amount)} ÷ ${price} 元/${unit} = ${usage} ${unit}`
-  if (derived[kind] === 'amount' && usage > 0) return `${usage} ${unit} × ${price} 元/${unit} = ¥${money(amount)}`
+  if (derived[kind] === 'usage' && usage > 0) return `${money(amount)} ÷ ${price} = ${usage}`
+  if (derived[kind] === 'amount' && usage > 0) return `${usage} × ${price} = ${money(amount)}`
   return ''
 }
 
@@ -334,14 +333,12 @@ function deleteBill() {
         <div v-if="sheetOpen" class="sheet">
           <div class="sheet-grip"></div>
           <h3 class="sheet-t">{{ periodLabel(prop, month) }} · 记一笔</h3>
-          <p class="sheet-hint">水电填了单价之后，用量和金额只要填一个，另一个自动算出来。</p>
 
-          <!-- 房租复用 .g3 三列网格、只占第一格：宽度与水电「用量」那格完全一致，
-               之前独占整行，输入框又宽又空 -->
+          <!-- 房租：标签与输入框并排各占一半，「房租」做成标签样式 -->
           <div class="group">
-            <div class="gh"><b style="background:#8F4A30"></b>房租</div>
-            <div class="g3">
-              <div><label>金额（元）</label><input v-model="form.rent" type="text" inputmode="numeric" placeholder="1800" class="fin num" /></div>
+            <div class="rentrow">
+              <span class="renttag">房租</span>
+              <input v-model="form.rent" type="text" inputmode="numeric" placeholder="1800" class="fin num" />
             </div>
           </div>
 
@@ -475,9 +472,10 @@ function deleteBill() {
 .ba{font-size:12.5px;font-weight:600}
 
 /* sheet */
-.sheet-t{font-family:ui-serif,'Noto Serif SC',Georgia,serif;font-size:18px;font-weight:600;margin-bottom:14px}
-.sheet-hint{font-size:10.5px;color:var(--ink-3);line-height:1.6;margin:-8px 0 6px}
+.sheet-t{font-family:ui-serif,'Noto Serif SC',Georgia,serif;font-size:18px;font-weight:600;margin-bottom:4px}
 .calc{font-size:10px;color:var(--pine);opacity:.8;margin-top:6px;letter-spacing:.01em}
+.rentrow{display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:center}
+.renttag{height:40px;display:flex;align-items:center;justify-content:center;background:var(--pine-soft);color:var(--clay-ink);font-size:12.5px;font-weight:600;border-radius:9px;letter-spacing:.06em}
 .pick{display:flex;align-items:center;justify-content:space-between;width:100%;padding:13px 0;border-bottom:1px solid var(--line);text-align:left;color:var(--ink)}
 .pick:last-child{border-bottom:none}
 .pick.on{color:var(--pine)}
