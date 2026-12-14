@@ -336,11 +336,13 @@ function deleteBill() {
           <h3 class="sheet-t">{{ periodLabel(prop, month) }} · 记一笔</h3>
           <p class="sheet-hint">水电填了单价之后，用量和金额只要填一个，另一个自动算出来。</p>
 
-          <!-- 房租单独一组：之前是 label 挤在左边、输入框拉满整行，
-               30px 高 × 300px 宽像一条细长的横杠 -->
+          <!-- 房租复用 .g3 三列网格、只占第一格：宽度与水电「用量」那格完全一致，
+               之前独占整行，输入框又宽又空 -->
           <div class="group">
             <div class="gh"><b style="background:#8F4A30"></b>房租</div>
-            <input v-model="form.rent" type="text" inputmode="numeric" placeholder="1800" class="fin num" />
+            <div class="g3">
+              <div><label>金额（元）</label><input v-model="form.rent" type="text" inputmode="numeric" placeholder="1800" class="fin num" /></div>
+            </div>
           </div>
 
           <div class="group">
