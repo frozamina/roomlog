@@ -142,18 +142,6 @@ function sync(kind, from) {
   }
 }
 
-function hint(kind) {
-  const f = form[kind]
-  if (!f) return ''
-  const price = toNum(f.price)
-  if (!(price > 0)) return ''
-  const usage = r1(toNum(f.usage))
-  const amount = toNum(f.amount)
-  if (derived[kind] === 'usage' && usage > 0) return `${money(amount)} ÷ ${price} = ${usage}`
-  if (derived[kind] === 'amount' && usage > 0) return `${usage} × ${price} = ${money(amount)}`
-  return ''
-}
-
 function openSheet() {
   const b = current.value || {
     rent: prop.value?.rent || '', water: { usage: '', price: prop.value?.facts?.waterPrice || '', amount: '' },
@@ -344,22 +332,24 @@ function deleteBill() {
 
           <div class="group">
             <div class="gh"><b style="background:#5B8DC0"></b>水费</div>
-            <div class="g3">
+            <div class="g3 eq">
               <div><label>用量（吨）</label><input v-model="form.water.usage" type="text" inputmode="decimal" class="fin num" @input="sync('water','usage')" /></div>
+              <span class="op">×</span>
               <div><label>单价</label><input v-model="form.water.price" type="text" inputmode="decimal" class="fin num" @input="sync('water','price')" /></div>
+              <span class="op">=</span>
               <div><label>金额</label><input v-model="form.water.amount" type="text" inputmode="decimal" class="fin num" @input="sync('water','amount')" /></div>
             </div>
-            <p class="calc num" v-if="hint('water')">{{ hint('water') }}</p>
           </div>
 
           <div class="group">
             <div class="gh"><b style="background:#C9963C"></b>电费</div>
-            <div class="g3">
+            <div class="g3 eq">
               <div><label>用量（度）</label><input v-model="form.elec.usage" type="text" inputmode="decimal" class="fin num" @input="sync('elec','usage')" /></div>
+              <span class="op">×</span>
               <div><label>单价</label><input v-model="form.elec.price" type="text" inputmode="decimal" class="fin num" @input="sync('elec','price')" /></div>
+              <span class="op">=</span>
               <div><label>金额</label><input v-model="form.elec.amount" type="text" inputmode="decimal" class="fin num" @input="sync('elec','amount')" /></div>
             </div>
-            <p class="calc num" v-if="hint('elec')">{{ hint('elec') }}</p>
           </div>
 
           <div class="g2">
@@ -473,7 +463,6 @@ function deleteBill() {
 
 /* sheet */
 .sheet-t{font-family:ui-serif,'Noto Serif SC',Georgia,serif;font-size:18px;font-weight:600;margin-bottom:4px}
-.calc{font-size:10px;color:var(--pine);opacity:.8;margin-top:6px;letter-spacing:.01em}
 .rentrow{display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:center}
 .renttag{height:40px;display:flex;align-items:center;justify-content:center;background:var(--pine-soft);color:var(--clay-ink);font-size:12.5px;font-weight:600;border-radius:9px;letter-spacing:.06em}
 .pick{display:flex;align-items:center;justify-content:space-between;width:100%;padding:13px 0;border-bottom:1px solid var(--line);text-align:left;color:var(--ink)}
@@ -490,6 +479,9 @@ function deleteBill() {
 .gh{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-3);margin-bottom:7px}
 .gh b{width:5px;height:5px;border-radius:99px}
 .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+/* 水电行带运算符：用量 × 单价 = 金额，符号嵌在输入框之间 */
+.g3.eq{grid-template-columns:1fr auto 1fr auto 1fr}
+.op{align-self:end;padding-bottom:12px;font-size:16px;font-weight:600;color:var(--ink-3);line-height:1}
 .g3 label,.g2inner label{display:block;font-size:9px;color:var(--ink-3);margin-bottom:3px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .g2inner{display:grid;grid-template-columns:1fr 1fr;gap:7px}
