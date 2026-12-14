@@ -464,7 +464,7 @@ function deleteBill() {
 /* sheet */
 .sheet-t{font-family:ui-serif,'Noto Serif SC',Georgia,serif;font-size:18px;font-weight:600;margin-bottom:4px}
 .rentrow{display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:center}
-.renttag{height:40px;display:flex;align-items:center;justify-content:center;background:var(--pine-soft);color:var(--clay-ink);font-size:12.5px;font-weight:600;border-radius:9px;letter-spacing:.06em}
+.renttag{height:40px;display:flex;align-items:center;justify-content:center;background:var(--pine-soft);color:var(--clay-ink);font-size:15.5px;font-weight:600;border-radius:9px;letter-spacing:.08em}
 .pick{display:flex;align-items:center;justify-content:space-between;width:100%;padding:13px 0;border-bottom:1px solid var(--line);text-align:left;color:var(--ink)}
 .pick:last-child{border-bottom:none}
 .pick.on{color:var(--pine)}
